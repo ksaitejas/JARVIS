@@ -1,0 +1,23 @@
+name: news_search
+description: Get latest news headlines and articles on any topic. Use this for news queries, current events, breaking news, what happened recently.
+trigger_examples:
+  - latest news about AI
+  - what happened today in india
+  - breaking news technology
+  - top headlines today
+  - recent news about cricket
+  - what is happening in the world
+required_slots:
+  - name: topic
+    type: string
+    description: news topic or keyword to search for
+    required: true
+  - name: count
+    type: int
+    description: number of articles to return
+    required: false
+    default: 5
+output: latest news articles with titles, summaries and links
+executor: skills/news.sh
+tags: [news, current_events, headlines, breaking_news, realtime]
+version: "1.0"

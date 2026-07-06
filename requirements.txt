@@ -1,0 +1,53 @@
+# Core Framework
+fastapi==0.109.0
+uvicorn[standard]==0.27.0
+pydantic>=2.7.4
+pydantic-settings>=2.1.0
+
+# AI & LLM
+groq>=0.4.1
+langgraph==0.2.60
+langchain-core==0.3.86
+langchain-protocol>=0.0.14
+langchain-community==0.3.15
+langchain-openai==0.2.14
+
+# Multi-Agent Framework
+swarms>=6.0.0
+swarm-models>=0.1.0
+
+# Docker for Code Execution
+docker>=7.0.0
+
+# Web Search
+tavily-python>=0.3.0
+
+# Memory & Data
+redis>=5.0.0
+pandas>=2.0.0
+matplotlib>=3.7.0
+pillow>=10.0.0
+
+# Vector Database (use pinecone, not pinecone-client)
+pinecone>=3.0.0
+sentence-transformers>=2.3.1
+
+# File Operations
+PyPDF2>=3.0.0
+python-docx>=1.0.0
+
+# Web & APIs
+requests>=2.32.5
+httpx>=0.26.0
+
+# Environment & Config
+python-dotenv>=1.0.0
+
+# Utilities
+python-multipart==0.0.6
+aiofiles==23.2.1
+
+# Development
+pytest==7.4.4
+pytest-asyncio==0.23.3
+black==24.1.1

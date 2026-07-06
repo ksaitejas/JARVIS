@@ -1,0 +1,23 @@
+name: weather_lookup
+description: Get current weather and forecast for any city. Use this for weather queries, temperature, rain, humidity, forecast questions.
+trigger_examples:
+  - what is the weather in mumbai
+  - will it rain in hyderabad tomorrow
+  - temperature in delhi right now
+  - weather forecast for bangalore
+  - is it cold in shimla today
+  - how is the weather outside
+required_slots:
+  - name: city
+    type: string
+    description: city name or location
+    required: true
+  - name: days
+    type: int
+    description: forecast days (1-5)
+    required: false
+    default: 1
+output: current weather conditions, temperature, humidity, forecast
+executor: skills/weather.sh
+tags: [weather, realtime, location, forecast, temperature]
+version: "1.0"
