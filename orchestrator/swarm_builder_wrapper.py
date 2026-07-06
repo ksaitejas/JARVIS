@@ -49,18 +49,27 @@ class SwarmBuilderWrapper:
         start_time = time.time()
         
         # STEP 1: Analyze task and create agent plan
+        print("🔍 [SWARM] Analyzing task and creating agent plan...")
         agent_plan = self._create_agent_plan(query)
+        print(f"🤖 [SWARM] Created plan with {len(agent_plan)} agents:")
+        for i, agent_spec in enumerate(agent_plan, 1):
+            caps = ", ".join(agent_spec.get('capabilities', []))
+            print(f"   {i}. {agent_spec['name']} - {agent_spec['role']}")
+            print(f"      Capabilities: {caps}")
         
         # STEP 2: Create agents based on plan
         agents = self._create_agents(agent_plan)
         
         # STEP 3: Execute agents in sequence or parallel
+        print(f"⚡ [SWARM] Executing {len(agents)} agents...")
         results = self._execute_agents(agents, query, context)
         
         # STEP 4: Aggregate results
+        print("🔗 [SWARM] Aggregating results...")
         final_answer = self._aggregate_results(query, results)
         
         execution_time = time.time() - start_time
+        print(f"✅ [SWARM] Complete | {len(agents)} agents | {execution_time:.2f}s")
         
         return {
             "answer": final_answer,
@@ -86,17 +95,24 @@ class SwarmBuilderWrapper:
 Task: {query}
 
 Available capabilities:
-- web_search: Search the web for information
-- code_execution: Execute code for calculations/analysis
-- file_operations: Read/write documents
-- direct_reasoning: Use LLM reasoning (no tools)
+- web_search: Search the web for CURRENT information (prices, specs, news, data)
+- direct_reasoning: Use LLM reasoning and knowledge (analysis, synthesis, explanations)
+- code_execution: Execute code for complex calculations ONLY
+- file_operations: Read/write documents ONLY if explicitly requested
 
-Design a team of 2-4 specialized agents to complete this task.
+IMPORTANT RULES:
+1. ALWAYS use web_search for: prices, specifications, current events, real-time data
+2. Prefer direct_reasoning over code_execution for simple analysis
+3. ONLY use code_execution if complex math/algorithms are needed
+4. ONLY use file_operations if user explicitly asks to read/write files
+5. Keep teams small: 2-3 agents is usually enough
+
+Design a team of 2-3 specialized agents to complete this task.
 
 For each agent, specify:
 1. Name (e.g., "ResearchAgent", "AnalysisAgent")
 2. Role (what they do)
-3. Capabilities (which tools they need)
+3. Capabilities (which tools they need - be minimal!)
 4. Dependencies (which agents they depend on, if any)
 
 Return JSON array:
@@ -119,15 +135,25 @@ Return ONLY the JSON array, no explanation."""
             )
             
             import json
-            agent_plan = json.loads(response)
+            parsed = json.loads(response)
+            
+            # Handle both formats: [...] or {"agents": [...]}
+            if isinstance(parsed, dict) and "agents" in parsed:
+                agent_plan = parsed["agents"]
+            elif isinstance(parsed, list):
+                agent_plan = parsed
+            else:
+                raise ValueError("Invalid agent plan format")
             
             # Validate plan
             if not isinstance(agent_plan, list) or len(agent_plan) == 0:
-                raise ValueError("Invalid agent plan")
+                raise ValueError("Agent plan is empty")
             
             return agent_plan
             
         except Exception as e:
+            print(f"⚠️  [SWARM] Agent plan failed: {e}, using fallback")
+            
             # Fallback: create simple 2-agent plan
             return [
                 {

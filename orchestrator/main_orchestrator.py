@@ -1,7 +1,7 @@
 """
 Main Orchestrator
 Central hub that routes queries to static agents or dynamic swarms
-Integrates: Classification → Memory → Routing → Execution → Critic → Response
+Integrates: Classification → Memory → Routing → Execution → Response
 """
 import sys
 import os
@@ -46,9 +46,6 @@ class MainOrchestrator:
         
         # Swarm builder (will be initialized in Phase 4)
         self.swarm_builder = None
-        
-        # Critic agent (will be initialized in Phase 6)
-        self.critic = None
         
         # LLM service
         self.llm = get_llm_service()
@@ -119,12 +116,7 @@ class MainOrchestrator:
             else:
                 result = self._handle_dynamic_swarm(query, classification, full_context)
             
-            # STEP 4: Validate with critic (if enabled)
-            if self.critic:
-                orchestrator_logger.debug("🎯 Validating with critic...")
-                result = self._validate_with_critic(query, result)
-            
-            # STEP 5: Store to memory (only if explicitly requested)
+            # STEP 4: Store to memory (only if explicitly requested)
             if save_to_memory:
                 orchestrator_logger.debug("💾 Storing to memory...")
                 self._store_to_memory(query, result, user_id, session_id)
@@ -137,7 +129,6 @@ class MainOrchestrator:
                 "user_id": user_id,
                 "session_id": session_id,
                 "memory_enabled": self.memory_manager is not None,
-                "critic_enabled": self.critic is not None,
                 "from_cache": False
             }
             
@@ -216,21 +207,26 @@ class MainOrchestrator:
         """Retrieve relevant context from memory"""
         
         if not self.memory_manager:
+            orchestrator_logger.warning("⚠️  Memory manager NOT available")
             return {}
         
         try:
+            orchestrator_logger.info(f"📖 Retrieving memory | session={session_id}")
+            
             # Get conversation history (short-term)
             conversation_history = self.memory_manager.get_conversation_history(session_id)
+            orchestrator_logger.info(f"📖 Conversation history: {len(conversation_history)} messages")
             
             # Get relevant facts (long-term)
             relevant_facts = self.memory_manager.search_memories(query, user_id)
+            orchestrator_logger.info(f"📖 Relevant facts: {len(relevant_facts)} facts")
             
             return {
                 "conversation_history": conversation_history,
                 "relevant_facts": relevant_facts
             }
         except Exception as e:
-            print(f"⚠️  Memory retrieval error: {e}")
+            orchestrator_logger.error(f"⚠️  Memory retrieval error: {e}")
             return {}
     
     def _store_to_memory(
@@ -261,47 +257,6 @@ class MainOrchestrator:
             )
         except Exception as e:
             print(f"⚠️  Memory storage error: {e}")
-    
-    def _validate_with_critic(
-        self,
-        query: str,
-        result: Dict[str, Any]
-    ) -> Dict[str, Any]:
-        """Validate response with critic agent"""
-        
-        try:
-            validation = self.critic.validate(query, result)
-            
-            if not validation["approved"]:
-                # Check if it's a timeout error - don't retry timeouts
-                is_timeout = "timeout" in validation["reason"].lower() or "timed out" in validation["reason"].lower()
-                
-                if not is_timeout:
-                    # Retry with feedback (max 1 retry for non-timeout errors)
-                    orchestrator_logger.warning(f"Critic rejected: {validation['reason']}")
-                    orchestrator_logger.info("Retrying with feedback...")
-                    
-                    # Get the agent that produced the result
-                    agent_name = result.get("metadata", {}).get("agent_name", "direct_chat")
-                    agent = self.agents.get(agent_name)
-                    
-                    if agent:
-                        # Retry with critic feedback
-                        retry_context = {
-                            "critic_feedback": validation["reason"]
-                        }
-                        result = agent.run(query, retry_context)
-                else:
-                    orchestrator_logger.warning(f"Critic rejected due to timeout - skipping retry: {validation['reason']}")
-            
-            # Add critic validation to metadata
-            result["metadata"]["critic_validation"] = validation
-            
-            return result
-            
-        except Exception as e:
-            print(f"⚠️  Critic validation error: {e}")
-            return result
     
     def _handle_error(
         self,
@@ -420,18 +375,12 @@ Analyze and return ONLY JSON, no other text."""
         self.swarm_builder = swarm_builder
         print("✓ Swarm Builder connected to orchestrator")
     
-    def set_critic(self, critic):
-        """Set critic agent (called after Phase 6)"""
-        self.critic = critic
-        print("✓ Critic Agent connected to orchestrator")
-    
     def get_status(self) -> Dict[str, Any]:
         """Get orchestrator status"""
         return {
             "static_agents": list(self.agents.keys()),
             "memory_enabled": self.memory_manager is not None,
-            "swarm_enabled": self.swarm_builder is not None,
-            "critic_enabled": self.critic is not None
+            "swarm_enabled": self.swarm_builder is not None
         }
 
 

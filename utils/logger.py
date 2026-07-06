@@ -103,7 +103,6 @@ orchestrator_logger = JarvisLogger("JARVIS.ORCHESTRATOR")
 agent_logger = JarvisLogger("JARVIS.AGENT")
 memory_logger = JarvisLogger("JARVIS.MEMORY")
 llm_logger = JarvisLogger("JARVIS.LLM")
-critic_logger = JarvisLogger("JARVIS.CRITIC")
 
 
 def get_logger(component: str) -> JarvisLogger:
@@ -113,7 +112,6 @@ def get_logger(component: str) -> JarvisLogger:
         "orchestrator": orchestrator_logger,
         "agent": agent_logger,
         "memory": memory_logger,
-        "llm": llm_logger,
-        "critic": critic_logger
+        "llm": llm_logger
     }
     return loggers.get(component.lower(), JarvisLogger(f"JARVIS.{component.upper()}"))

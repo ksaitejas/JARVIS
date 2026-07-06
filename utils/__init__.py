@@ -1,5 +1,5 @@
 """Utility modules for JARVIS"""
-from .logger import get_logger, api_logger, orchestrator_logger, agent_logger, memory_logger, llm_logger, critic_logger
+from .logger import get_logger, api_logger, orchestrator_logger, agent_logger, memory_logger, llm_logger
 
 __all__ = [
     "get_logger",
@@ -7,6 +7,5 @@ __all__ = [
     "orchestrator_logger", 
     "agent_logger",
     "memory_logger",
-    "llm_logger",
-    "critic_logger"
+    "llm_logger"
 ]

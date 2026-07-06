@@ -44,40 +44,46 @@ from utils.logger import api_logger
 def save_to_memory_background(query: str, answer: str, user_id: str, session_id: str):
     """Save conversation to memory in background (non-blocking)"""
     try:
-        api_logger.debug("💾 Saving to memory...", session=session_id)
+        api_logger.info(f"💾 [BG TASK] Starting memory save | session={session_id}")
         
         memory_manager = app.state.orchestrator.memory_manager
         if memory_manager:
             # Save conversation history
+            api_logger.info(f"💾 [BG TASK] Saving to Redis | session={session_id}")
             memory_manager.add_to_conversation(session_id, query, answer)
             
             # Extract and store facts
+            api_logger.info(f"🧠 [BG TASK] Extracting facts | user={user_id}")
             memory_manager.extract_and_store_facts(query, answer, user_id)
             
-            api_logger.debug("✓ Saved to memory", session=session_id)
+            api_logger.info(f"✅ [BG TASK] Memory save COMPLETE | session={session_id}")
         else:
-            api_logger.warning("Memory manager not available")
+            api_logger.error("❌ [BG TASK] Memory manager NOT AVAILABLE!")
     except Exception as e:
-        api_logger.error("Memory save failed", error=e)
+        api_logger.error(f"❌ [BG TASK] Memory save FAILED | error={str(e)}", error=e)
+        import traceback
+        api_logger.error(f"❌ [BG TASK] Traceback: {traceback.format_exc()}")
 
 
 # Background task for intelligent caching
 def cache_response_background(query: str, result: Dict[str, Any], user_id: str):
     """Decide and cache response in background (non-blocking)"""
     try:
-        api_logger.debug("🤔 Checking if should cache...")
+        api_logger.info(f"🤔 [BG TASK] Starting cache decision | user={user_id}")
         
         orchestrator = app.state.orchestrator
         should_cache = orchestrator.should_cache_response(query, result)
         
         if should_cache:
             orchestrator.memory_manager.cache_query(query, result, user_id)
-            api_logger.debug("✓ Response cached")
+            api_logger.info(f"✅ [BG TASK] Response CACHED")
         else:
-            api_logger.debug("⊗ Not cached - LLM decision")
+            api_logger.info(f"⊗ [BG TASK] NOT cached - LLM decision")
             
     except Exception as e:
-        api_logger.error("Cache decision failed", error=e)
+        api_logger.error(f"❌ [BG TASK] Cache decision FAILED | error={str(e)}", error=e)
+        import traceback
+        api_logger.error(f"❌ [BG TASK] Traceback: {traceback.format_exc()}")
 
 
 # Initialize FastAPI app
@@ -183,7 +189,6 @@ async def chat(request: QueryRequest, background_tasks: BackgroundTasks):
     
     Features:
     - Conversation memory (Redis + Pinecone)
-    - Quality validation (Critic agent)
     - Multi-language code execution (Docker)
     - Responds first, saves to memory in background
     """
@@ -411,7 +416,6 @@ async def startup_event():
         from orchestrator import MainOrchestrator
         from orchestrator.swarm_builder_wrapper import SwarmBuilderWrapper
         from memory import MemoryManager
-        from critics import CriticAgent
         
         # Create orchestrator
         orchestrator = MainOrchestrator()
@@ -425,11 +429,6 @@ async def startup_event():
         api_logger.info("🧠 Connecting Memory...")
         memory_manager = MemoryManager()
         orchestrator.set_memory_manager(memory_manager)
-        
-        # Connect Critic (Phase 6)
-        api_logger.info("🎯 Connecting Critic...")
-        critic = CriticAgent()
-        orchestrator.set_critic(critic)
         
         # Store in app state
         app.state.orchestrator = orchestrator

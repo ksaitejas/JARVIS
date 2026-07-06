@@ -5,12 +5,43 @@ Uses semantic search with embeddings
 """
 import sys
 import os
+import warnings
+
+# Suppress HuggingFace warnings at module level
+warnings.filterwarnings('ignore', message='.*HF.*')
+warnings.filterwarnings('ignore', message='.*huggingface.*', category=UserWarning)
+os.environ['HF_HUB_DISABLE_SYMLINKS_WARNING'] = '1'
+
 # Add parent directory to path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from typing import List, Dict, Any, Optional
 import time
 import hashlib
+
+# Module-level cache for the embedding model (singleton across all instances)
+_EMBEDDER_CACHE = None
+
+
+def get_embedder():
+    """
+    Get or create the embedding model (singleton pattern)
+    This ensures the model is loaded ONLY ONCE across the entire application
+    """
+    global _EMBEDDER_CACHE
+    
+    if _EMBEDDER_CACHE is None:
+        from sentence_transformers import SentenceTransformer
+        from config import settings
+        
+        print("🔄 Loading embedding model (first time only)...")
+        _EMBEDDER_CACHE = SentenceTransformer(
+            settings.embedding_model,
+            cache_folder=settings.model_cache_dir
+        )
+        print(f"✓ Embedding model loaded and cached ({settings.embedding_model})")
+    
+    return _EMBEDDER_CACHE
 
 
 class PineconeManager:
@@ -43,24 +74,11 @@ class PineconeManager:
         self.index = self.pc.Index(index_name)
         print(f"✓ Pinecone connected (index: {index_name})")
         
-        # Lazy loading - model will be initialized on first use
-        self._embedder = None
-        self._settings = settings
+        # Use module-level singleton for embedder
         self.embedding_dimension = settings.embedding_dimension
         
         # Memory namespace
         self.namespace = settings.namespace_memory_facts
-    
-    @property
-    def embedder(self):
-        """Lazy load the embedding model (only once, when first needed)"""
-        if self._embedder is None:
-            from sentence_transformers import SentenceTransformer
-            self._embedder = SentenceTransformer(
-                self._settings.embedding_model,
-                cache_folder=self._settings.model_cache_dir
-            )
-        return self._embedder
     
     def store_fact(
         self,
@@ -81,8 +99,8 @@ class PineconeManager:
         # Generate unique ID
         fact_id = self._generate_id(user_id, fact)
         
-        # Create embedding
-        embedding = self.embedder.encode(fact).tolist()
+        # Create embedding using module-level singleton
+        embedding = get_embedder().encode(fact).tolist()
         
         # Prepare metadata
         full_metadata = {
@@ -118,8 +136,8 @@ class PineconeManager:
         Returns:
             List of relevant facts with scores
         """
-        # Create query embedding
-        query_embedding = self.embedder.encode(query).tolist()
+        # Create query embedding using module-level singleton
+        query_embedding = get_embedder().encode(query).tolist()
         
         # Search Pinecone
         results = self.index.query(
