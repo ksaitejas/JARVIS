@@ -129,27 +129,6 @@ class MainOrchestrator:
                 orchestrator_logger.debug("💾 Storing to memory...")
                 self._store_to_memory(query, result, user_id, session_id)
             
-            # STEP 6: Cache the response (ONLY if successful and caching enabled)
-            if use_cache and self.memory_manager:
-                # Check if response is successful (no errors, critic approved if enabled)
-                is_successful = (
-                    not result.get("metadata", {}).get("has_error", False) and
-                    "error" not in result.get("metadata", {}) and
-                    result.get("answer") and
-                    not result.get("answer", "").startswith("I encountered an error") and
-                    not result.get("answer", "").startswith("**Code execution failed**")
-                )
-                
-                # Also check critic validation if critic is enabled
-                if self.critic and "critic_validation" in result.get("metadata", {}):
-                    is_successful = is_successful and result["metadata"]["critic_validation"].get("approved", False)
-                
-                if is_successful:
-                    orchestrator_logger.debug("💾 Caching successful query response...")
-                    self.memory_manager.cache_query(query, result, user_id)
-                else:
-                    orchestrator_logger.debug("⚠️  Not caching - response contains errors")
-            
             # Add orchestrator metadata
             execution_time = round(time.time() - start_time, 3)
             result["metadata"]["orchestrator"] = {
@@ -343,6 +322,93 @@ class MainOrchestrator:
                 "routing": "error"
             }
         }
+    
+    def should_cache_response(
+        self,
+        query: str,
+        result: Dict[str, Any]
+    ) -> bool:
+        """
+        Use LLM to decide if response should be cached
+        
+        Args:
+            query: User's query
+            result: Agent response
+            
+        Returns:
+            True if should cache, False otherwise
+        """
+        # Quick deterministic checks first (no LLM needed)
+        agent_name = result.get("metadata", {}).get("agent_name", "unknown")
+        
+        # Never cache errors
+        if result.get("metadata", {}).get("has_error", False):
+            return False
+        
+        # Never cache web_search (always fresh data)
+        if agent_name == "web_search":
+            orchestrator_logger.debug("Not caching - web_search agent (real-time data)")
+            return False
+        
+        # Never cache file_operations (user-specific)
+        if agent_name == "file_operations":
+            orchestrator_logger.debug("Not caching - file_operations (user-specific)")
+            return False
+        
+        # For direct_chat and code_executor, ask LLM
+        try:
+            answer_preview = result.get("answer", "")[:300]  # First 300 chars
+            
+            cache_decision_prompt = f"""Decide if this Q&A should be cached for reuse.
+
+Query: "{query}"
+Answer: "{answer_preview}..."
+Agent: {agent_name}
+
+Return JSON with this structure:
+{{
+  "cacheable": true or false,
+  "reason": "brief explanation"
+}}
+
+Rules:
+✓ CACHE if:
+  - Static facts/knowledge: "What is Python?", "Explain quantum computing"
+  - Math/calculations: "What is 25*25?", "Calculate factorial"
+  - Code generation: "Give me code for..."
+  - General explanations: "How does X work?"
+  
+✗ DON'T CACHE if:
+  - Time-sensitive: "today", "now", "current", "latest"
+  - Real-time data: weather, news, stock prices, sports scores
+  - User-specific: "my tasks", "my profile"
+  - Current time/date queries
+
+Analyze and return ONLY JSON, no other text."""
+
+            response = self.llm.chat(
+                messages=[{"role": "user", "content": cache_decision_prompt}],
+                model=self.llm.small_model,  # Fast model
+                temperature=0.1,  # Consistent decisions
+                json_mode=True
+            )
+            
+            import json
+            decision = json.loads(response)
+            cacheable = decision.get("cacheable", False)
+            reason = decision.get("reason", "No reason provided")
+            
+            if cacheable:
+                orchestrator_logger.debug(f"LLM: Should cache - {reason}")
+            else:
+                orchestrator_logger.debug(f"LLM: Don't cache - {reason}")
+            
+            return cacheable
+            
+        except Exception as e:
+            # On error, default to NOT caching (safer)
+            orchestrator_logger.warning(f"Cache decision failed, defaulting to no-cache: {e}")
+            return False
     
     def set_memory_manager(self, memory_manager):
         """Set memory manager (called after Phase 5)"""

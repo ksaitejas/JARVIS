@@ -27,6 +27,7 @@ from fastapi import FastAPI, HTTPException, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
+from typing import Dict, Any
 import uvicorn
 from dotenv import load_dotenv
 
@@ -58,6 +59,25 @@ def save_to_memory_background(query: str, answer: str, user_id: str, session_id:
             api_logger.warning("Memory manager not available")
     except Exception as e:
         api_logger.error("Memory save failed", error=e)
+
+
+# Background task for intelligent caching
+def cache_response_background(query: str, result: Dict[str, Any], user_id: str):
+    """Decide and cache response in background (non-blocking)"""
+    try:
+        api_logger.debug("🤔 Checking if should cache...")
+        
+        orchestrator = app.state.orchestrator
+        should_cache = orchestrator.should_cache_response(query, result)
+        
+        if should_cache:
+            orchestrator.memory_manager.cache_query(query, result, user_id)
+            api_logger.debug("✓ Response cached")
+        else:
+            api_logger.debug("⊗ Not cached - LLM decision")
+            
+    except Exception as e:
+        api_logger.error("Cache decision failed", error=e)
 
 
 # Initialize FastAPI app
@@ -169,12 +189,13 @@ async def chat(request: QueryRequest, background_tasks: BackgroundTasks):
     api_logger.debug(f"Query: {request.query}")
     
     try:
-        # Use orchestrator WITHOUT memory saving (respond fast)
+        # Use orchestrator WITHOUT caching (caching done in background)
         api_logger.info("🎯 Routing to orchestrator...")
         result = app.state.orchestrator.run(
             query=request.query,
             user_id=request.user_id,
-            session_id=request.session_id
+            session_id=request.session_id,
+            use_cache=True  # Check cache, but don't save yet
         )
         
         api_logger.info(
@@ -190,6 +211,14 @@ async def chat(request: QueryRequest, background_tasks: BackgroundTasks):
             result.get("answer", ""),
             request.user_id,
             request.session_id
+        )
+        
+        # Schedule cache decision in background (parallel, non-blocking)
+        background_tasks.add_task(
+            cache_response_background,
+            request.query,
+            result,
+            request.user_id
         )
         
         # Return response immediately
