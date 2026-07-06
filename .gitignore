@@ -18,6 +18,7 @@ ENV/
 *.swp
 *.swo
 *~
+.kiro/
 
 # OS
 .DS_Store
@@ -39,3 +40,13 @@ chromadb/
 
 # Model cache (large files, download once)
 .model_cache/
+
+# Temporary files
+test_file.txt
+uploads/
+agent_workspace/
+
+# Documentation (generated)
+QUERY_CACHING_INFO.md
+START_SERVER.md
+STREAMING_INFO.md
