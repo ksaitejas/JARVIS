@@ -479,32 +479,3 @@ We welcome contributions! Areas that need help:
 4. Add tests if applicable
 5. Submit a PR with description of changes
 
----
-
-## 📄 License
-
-MIT License - see [LICENSE](LICENSE) file for details.
-
----
-
-## 🙏 Acknowledgments
-
-- **Groq** - Lightning-fast LLM inference
-- **Tavily** - Reliable web search API
-- **Pinecone** - Serverless vector database
-- **Sentence Transformers** - Lightweight embedding models
-- **Docker** - Secure code execution isolation
-
----
-
-## 📧 Contact
-
-**Author**: Sai Tejas K  
-**GitHub**: [@ksaitejas](https://github.com/ksaitejas)  
-**Project**: [AI_OS](https://github.com/ksaitejas/AI_OS)
-
-For questions or suggestions, open an issue on GitHub.
-
----
-
-**Built with ❤️ for the AI community**
