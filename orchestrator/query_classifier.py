@@ -41,6 +41,11 @@ class QueryClassifier:
         Returns:
             Classification result with routing decision
         """
+        # FAST PATH: Deterministic check for simple math before LLM
+        simple_math_result = self._check_simple_math(query)
+        if simple_math_result:
+            return simple_math_result
+        
         # Build classification prompt
         classification_prompt = self._build_classification_prompt(query, context)
         
@@ -61,6 +66,36 @@ class QueryClassifier:
         except Exception as e:
             # Fallback to safe default
             return self._fallback_classification(query, str(e))
+    
+    def _check_simple_math(self, query: str) -> Dict[str, Any]:
+        """
+        Fast deterministic check for simple arithmetic
+        Returns classification if it's simple math, None otherwise
+        """
+        import re
+        
+        query_lower = query.lower().strip()
+        
+        # Pattern for simple math: "what is X operator Y" or "X operator Y" or "calculate X operator Y"
+        # Operators: +, -, *, /, ×, ÷
+        math_pattern = r'(?:what(?:\'s| is)|calculate|compute|solve)?\s*(\d+(?:\.\d+)?)\s*([+\-*/×÷])\s*(\d+(?:\.\d+)?)'
+        
+        match = re.search(math_pattern, query_lower)
+        
+        if match:
+            return {
+                "complexity": "simple",
+                "reasoning": "Simple arithmetic detected - direct_chat can handle instantly",
+                "requires_tools": [],
+                "requires_multi_step": False,
+                "route_to": "static_agent",
+                "suggested_agent": "direct_chat",
+                "confidence": 1.0,
+                "query": query,
+                "classification_method": "deterministic_math"
+            }
+        
+        return None
     
     def _build_classification_prompt(self, query: str, context: Dict[str, Any] = None) -> str:
         """Build the classification prompt for LLM"""

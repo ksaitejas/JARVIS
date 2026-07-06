@@ -294,20 +294,26 @@ class MainOrchestrator:
             validation = self.critic.validate(query, result)
             
             if not validation["approved"]:
-                # Retry with feedback (max 1 retry)
-                print(f"⚠️  Critic rejected response: {validation['reason']}")
-                print("   Retrying with feedback...")
+                # Check if it's a timeout error - don't retry timeouts
+                is_timeout = "timeout" in validation["reason"].lower() or "timed out" in validation["reason"].lower()
                 
-                # Get the agent that produced the result
-                agent_name = result.get("metadata", {}).get("agent_name", "direct_chat")
-                agent = self.agents.get(agent_name)
-                
-                if agent:
-                    # Retry with critic feedback
-                    retry_context = {
-                        "critic_feedback": validation["reason"]
-                    }
-                    result = agent.run(query, retry_context)
+                if not is_timeout:
+                    # Retry with feedback (max 1 retry for non-timeout errors)
+                    orchestrator_logger.warning(f"Critic rejected: {validation['reason']}")
+                    orchestrator_logger.info("Retrying with feedback...")
+                    
+                    # Get the agent that produced the result
+                    agent_name = result.get("metadata", {}).get("agent_name", "direct_chat")
+                    agent = self.agents.get(agent_name)
+                    
+                    if agent:
+                        # Retry with critic feedback
+                        retry_context = {
+                            "critic_feedback": validation["reason"]
+                        }
+                        result = agent.run(query, retry_context)
+                else:
+                    orchestrator_logger.warning(f"Critic rejected due to timeout - skipping retry: {validation['reason']}")
             
             # Add critic validation to metadata
             result["metadata"]["critic_validation"] = validation

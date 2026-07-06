@@ -164,8 +164,11 @@ Return ONLY the code, no markdown formatting, no explanation."""
 
 Let me try to fix this..."""
                 
-                # Attempt one retry with error feedback
-                retry_prompt = f"""The following {language} code failed with an error:
+                # Attempt one retry ONLY if it's a simple fixable error (not timeout)
+                is_timeout = "timed out" in result.error.lower() or "timeout" in result.error.lower()
+                
+                if not is_timeout:
+                    retry_prompt = f"""The following {language} code failed with an error:
 
 ```{language}
 {code}
@@ -174,14 +177,14 @@ Let me try to fix this..."""
 Error: {result.error}
 
 Fix the code and return ONLY the corrected code, no explanation."""
-                
-                fixed_code = self.chat(retry_prompt)
-                fixed_code = self._extract_code(fixed_code)
-                
-                retry_result = self.executor.execute(fixed_code, language=language)
-                
-                if retry_result.success:
-                    answer = f"""**Fixed and executed successfully** ✓
+                    
+                    fixed_code = self.chat(retry_prompt)
+                    fixed_code = self._extract_code(fixed_code)
+                    
+                    retry_result = self.executor.execute(fixed_code, language=language)
+                    
+                    if retry_result.success:
+                        answer = f"""**Fixed and executed successfully** ✓
 
 ```{language}
 {fixed_code}
@@ -193,8 +196,11 @@ Fix the code and return ONLY the corrected code, no explanation."""
 ```
 
 ⏱️ Execution time: {retry_result.execution_time}s"""
-                    result = retry_result
-                    code = fixed_code
+                        result = retry_result
+                        code = fixed_code
+                else:
+                    # Timeout error - don't retry, it will just timeout again
+                    answer += "\n\n⚠️ Timeout error - code took too long to execute. Skipping retry."
             
             return {
                 "answer": answer,
