@@ -27,7 +27,7 @@ from fastapi import FastAPI, HTTPException, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
-from typing import Dict, Any
+from typing import Dict, Any, Optional
 import uvicorn
 from dotenv import load_dotenv
 
@@ -105,13 +105,15 @@ class QueryRequest(BaseModel):
     query: str = Field(..., description="User's question or command")
     user_id: str = Field(default="default", description="User identifier")
     session_id: str = Field(default="default", description="Session identifier")
+    context: Optional[Dict[str, Any]] = Field(default=None, description="Optional context (e.g., file_path, data)")
     
     class Config:
         json_schema_extra = {
             "example": {
                 "query": "What's the weather in Mumbai?",
                 "user_id": "user_123",
-                "session_id": "session_456"
+                "session_id": "session_456",
+                "context": {"file_path": "d:/data/report.pdf"}
             }
         }
 
@@ -195,6 +197,7 @@ async def chat(request: QueryRequest, background_tasks: BackgroundTasks):
             query=request.query,
             user_id=request.user_id,
             session_id=request.session_id,
+            context=request.context,  # Pass optional context
             use_cache=True  # Check cache, but don't save yet
         )
         

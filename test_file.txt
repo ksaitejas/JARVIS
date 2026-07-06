@@ -1,0 +1,12 @@
+{
+  "query": "give me summary of por vs spain tonight match ",
+  "answer": "Portugal and Spain played to a 2-2 draw in the 2025 UEFA Nations League final, with Portugal winning 5-3 on penalties to claim the title. Bruno Fernandes and Nuno Mendes scored for Portugal, while Spain's goals came from a penalty and an equalizer. The match ended in a thrilling tie after regular and extra time.\n\nSources:\n• https://en.as.com/soccer/portugal-vs-spain-live-online-score-stats-goals-updates-uefa-nations-league-final-2025-n\n• https://www.espn.com/soccer/report/_/gameId/723738\n• https://www.uefa.com/uefanationsleague/match/2044949--portugal-vs-spain",
+  "sources": [
+    "https://en.as.com/soccer/portugal-vs-spain-live-online-score-stats-goals-updates-uefa-nations-league-final-2025-n",
+    "https://www.espn.com/soccer/report/_/gameId/723738",
+    "https://www.uefa.com/uefanationsleague/match/2044949--portugal-vs-spain",
+    "https://www.bbc.com/sport/football/live/cvgqzyl24j4t",
+    "https://www.foxsports.com/watch/fmc-5uhbv6k64q2o5f5f"
+  ],
+  "agent_used": "web_search"
+}
