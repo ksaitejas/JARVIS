@@ -129,10 +129,26 @@ class MainOrchestrator:
                 orchestrator_logger.debug("💾 Storing to memory...")
                 self._store_to_memory(query, result, user_id, session_id)
             
-            # STEP 6: Cache the response (if caching enabled)
+            # STEP 6: Cache the response (ONLY if successful and caching enabled)
             if use_cache and self.memory_manager:
-                orchestrator_logger.debug("💾 Caching query response...")
-                self.memory_manager.cache_query(query, result, user_id)
+                # Check if response is successful (no errors, critic approved if enabled)
+                is_successful = (
+                    not result.get("metadata", {}).get("has_error", False) and
+                    "error" not in result.get("metadata", {}) and
+                    result.get("answer") and
+                    not result.get("answer", "").startswith("I encountered an error") and
+                    not result.get("answer", "").startswith("**Code execution failed**")
+                )
+                
+                # Also check critic validation if critic is enabled
+                if self.critic and "critic_validation" in result.get("metadata", {}):
+                    is_successful = is_successful and result["metadata"]["critic_validation"].get("approved", False)
+                
+                if is_successful:
+                    orchestrator_logger.debug("💾 Caching successful query response...")
+                    self.memory_manager.cache_query(query, result, user_id)
+                else:
+                    orchestrator_logger.debug("⚠️  Not caching - response contains errors")
             
             # Add orchestrator metadata
             execution_time = round(time.time() - start_time, 3)
@@ -316,6 +332,7 @@ class MainOrchestrator:
             "sources": [],
             "metadata": {
                 "error": error,
+                "has_error": True,  # Marker for error responses
                 "execution_time": round(execution_time, 3),
                 "routing": "error"
             }
