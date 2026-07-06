@@ -85,6 +85,9 @@ Always explain what the code does and why you chose that language."""
             # Extract language preference from context or query
             language = self._detect_language(query, context)
             
+            # Check if code should be executed or just generated
+            should_execute = self._should_execute_code(query)
+            
             # Use LLM to generate code from query
             code_generation_prompt = f"""Generate {language} code to solve this task: {query}
 
@@ -94,6 +97,8 @@ Requirements:
 - Make it concise but complete
 - For Python: use standard library when possible
 - For other languages: use language best practices
+- Do NOT use interactive input (no Scanner, input(), etc.)
+- Use hardcoded example values if needed
 
 Return ONLY the code, no markdown formatting, no explanation."""
             
@@ -102,6 +107,23 @@ Return ONLY the code, no markdown formatting, no explanation."""
             # Clean up code (remove markdown code blocks if present)
             code = self._extract_code(generated_code)
             
+            # MODE A: Just generate code (no execution)
+            if not should_execute:
+                return {
+                    "answer": f"""```{language}
+{code}
+```""",
+                    "sources": ["code_generation"],
+                    "metadata": {
+                        "agent": self.name,
+                        "language": language,
+                        "code": code,
+                        "mode": "generation_only",
+                        "executed": False
+                    }
+                }
+            
+            # MODE B: Generate and execute code
             # Execute code in Docker
             result = self.executor.execute(code, language=language, timeout=20)
             
@@ -181,9 +203,11 @@ Fix the code and return ONLY the corrected code, no explanation."""
                     "agent": self.name,
                     "language": language,
                     "code": code,
+                    "mode": "execution",
                     "execution_success": result.success,
                     "execution_time": result.execution_time,
-                    "exit_code": result.exit_code
+                    "exit_code": result.exit_code,
+                    "executed": True
                 }
             }
             
@@ -196,6 +220,47 @@ Fix the code and return ONLY the corrected code, no explanation."""
                     "error": str(e)
                 }
             }
+    
+    def _should_execute_code(self, query: str) -> bool:
+        """
+        Determine if code should be executed or just generated
+        
+        Args:
+            query: User's query
+            
+        Returns:
+            True if should execute, False if just generate code
+        """
+        query_lower = query.lower()
+        
+        # Keywords that indicate user wants CODE GENERATION ONLY (no execution)
+        code_only_keywords = [
+            "give me code", "show me code", "write code", "create code",
+            "code for", "program for", "function for", "script for",
+            "implementation for", "how to write", "example code",
+            "give me a function", "write a function", "create a function",
+            "show me a program", "code to", "write a program"
+        ]
+        
+        # Keywords that indicate user wants CODE EXECUTION
+        execute_keywords = [
+            "run", "execute", "calculate", "compute", "solve",
+            "what is", "find", "get result", "evaluate",
+            "test this", "try this", "run this code"
+        ]
+        
+        # Check for code-only keywords first (higher priority)
+        for keyword in code_only_keywords:
+            if keyword in query_lower:
+                return False  # Just generate, don't execute
+        
+        # Check for execution keywords
+        for keyword in execute_keywords:
+            if keyword in query_lower:
+                return True  # Generate and execute
+        
+        # Default: If unclear, execute (safer - proves code works)
+        return True
     
     def _should_show_code(self, query: str) -> bool:
         """

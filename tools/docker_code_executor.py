@@ -59,7 +59,7 @@ class DockerCodeExecutor:
             "needs_file": True
         },
         "java": {
-            "image": "openjdk:17-alpine",
+            "image": "eclipse-temurin:17-alpine",
             "command_template": "javac /tmp/Main.java && java -cp /tmp Main",
             "file_extension": ".java",
             "needs_file": True
