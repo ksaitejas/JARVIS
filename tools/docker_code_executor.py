@@ -177,10 +177,11 @@ class DockerCodeExecutor:
             # Prepare command
             command = self._prepare_command(code, config)
             
-            # Execute in Docker
+            # Execute in Docker with manual lifecycle management
             start_time = time.time()
             
-            container = self.client.containers.run(
+            # Create container (don't start yet)
+            container = self.client.containers.create(
                 image=config["image"],
                 command=["sh", "-c", command],
                 
@@ -189,38 +190,56 @@ class DockerCodeExecutor:
                 cpu_quota=self.max_cpu_quota,
                 
                 # Security settings
-                remove=True,  # Auto-delete after execution
                 network_disabled=not enable_network,
                 read_only=False,  # Some languages need write for compilation
                 security_opt=["no-new-privileges"],
                 cap_drop=["ALL"],  # Drop all Linux capabilities
-                user="nobody",  # Run as non-root
-                
-                # Execution settings
-                detach=False,
-                stdout=True,
-                stderr=True,
-                
-                # Timeout
-                auto_remove=True
+                user="nobody"  # Run as non-root
             )
             
-            execution_time = time.time() - start_time
+            try:
+                # Start container and wait for completion
+                container.start()
+                result = container.wait(timeout=timeout)
+                
+                # Get output (both stdout and stderr)
+                output = container.logs(stdout=True, stderr=False).decode('utf-8')
+                stderr = container.logs(stdout=False, stderr=True).decode('utf-8')
+                
+                execution_time = time.time() - start_time
+                
+                # Check exit code
+                exit_code = result.get('StatusCode', 0)
+                
+                if exit_code == 0:
+                    # Success - validate output
+                    validated_output = self._validate_output(output)
+                    
+                    return ExecutionResult(
+                        success=True,
+                        output=validated_output,
+                        error=None,
+                        execution_time=round(execution_time, 3),
+                        language=language,
+                        exit_code=exit_code
+                    )
+                else:
+                    # Non-zero exit - treat as error
+                    return ExecutionResult(
+                        success=False,
+                        output=output,
+                        error=stderr or "Process exited with non-zero code",
+                        execution_time=round(execution_time, 3),
+                        language=language,
+                        exit_code=exit_code
+                    )
             
-            # Container.run returns bytes
-            output = container.decode('utf-8') if isinstance(container, bytes) else str(container)
-            
-            # LAYER 3: Output validation
-            validated_output = self._validate_output(output)
-            
-            return ExecutionResult(
-                success=True,
-                output=validated_output,
-                error=None,
-                execution_time=round(execution_time, 3),
-                language=language,
-                exit_code=0
-            )
+            finally:
+                # Always cleanup - remove container
+                try:
+                    container.remove(force=True)
+                except:
+                    pass  # Ignore cleanup errors
             
         except docker.errors.ContainerError as e:
             # Container exited with non-zero code
