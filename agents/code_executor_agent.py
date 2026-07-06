@@ -105,9 +105,14 @@ Return ONLY the code, no markdown formatting, no explanation."""
             # Execute code in Docker
             result = self.executor.execute(code, language=language, timeout=20)
             
+            # Determine if user wants to see the code or just the result
+            show_code = self._should_show_code(query)
+            
             # Format response
             if result.success:
-                answer = f"""**Code executed successfully** ✓ ({language})
+                if show_code:
+                    # User asked for code - show everything
+                    answer = f"""**Code executed successfully** ✓ ({language})
 
 ```{language}
 {code}
@@ -118,9 +123,10 @@ Return ONLY the code, no markdown formatting, no explanation."""
 {result.output.strip()}
 ```
 
-⏱️ Execution time: {result.execution_time}s
-🐳 Isolated execution: Docker container
-🔒 Security: Network disabled, resource limited"""
+⏱️ Execution time: {result.execution_time}s"""
+                else:
+                    # User just wants the answer - show only output
+                    answer = result.output.strip()
             else:
                 # Try to fix the error
                 answer = f"""**Code execution failed** ✗
@@ -190,6 +196,48 @@ Fix the code and return ONLY the corrected code, no explanation."""
                     "error": str(e)
                 }
             }
+    
+    def _should_show_code(self, query: str) -> bool:
+        """
+        Determine if user wants to see the code or just the result
+        
+        Args:
+            query: User's query
+            
+        Returns:
+            True if user wants code, False if just wants result
+        """
+        query_lower = query.lower()
+        
+        # Keywords that indicate user wants to see code
+        code_keywords = [
+            "code", "program", "function", "script", "implementation",
+            "write", "create", "build", "develop", "show me code",
+            "how to", "algorithm", "example", "snippet"
+        ]
+        
+        # Keywords that indicate user just wants the answer
+        result_keywords = [
+            "what is", "calculate", "compute", "solve", "result",
+            "answer", "output", "value", "equals"
+        ]
+        
+        # Check if user explicitly wants code
+        wants_code = any(keyword in query_lower for keyword in code_keywords)
+        
+        # Check if user just wants result
+        wants_result = any(keyword in query_lower for keyword in result_keywords)
+        
+        # If explicitly wants result, don't show code
+        if wants_result and not wants_code:
+            return False
+        
+        # If explicitly wants code, show it
+        if wants_code:
+            return True
+        
+        # Default: show code (safe default for code executor)
+        return True
     
     def _detect_language(self, query: str, context: Optional[Dict[str, Any]]) -> str:
         """
